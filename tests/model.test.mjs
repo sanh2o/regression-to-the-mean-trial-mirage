@@ -1,0 +1,21 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { stdNormPdf, stdNormCdf, inverseMills, rtmDropSigma, rtmDropUnits } from '../web/js/model.js';
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const data = JSON.parse(fs.readFileSync(path.join(root, 'web/data/study.json'), 'utf8'));
+
+test('5 clinical markers in dataset', () => assert.equal(data.markers.length, 5));
+test('stdNormCdf(0) = 0.5', () => assert.ok(Math.abs(stdNormCdf(0) - 0.5) < 1e-6));
+test('stdNormPdf(0) ~ 0.3989', () => assert.ok(Math.abs(stdNormPdf(0) - 0.39894) < 1e-4));
+test('inverseMills(0) ~ 0.7979', () => assert.ok(Math.abs(inverseMills(0) - 0.79788) < 1e-3));
+test('perfect reliability rho=1 gives zero RTM', () => assert.equal(rtmDropSigma(1.0, 1.5), 0));
+test('rho=0.4 at z=1.5 produces > 1.0 sigma phantom drop', () => assert.ok(rtmDropSigma(0.4, 1.5) > 1.0));
+test('higher rho strictly reduces RTM', () => assert.ok(rtmDropSigma(0.8, 1.5) < rtmDropSigma(0.4, 1.5)));
+test('stricter cutoff z increases RTM', () => assert.ok(rtmDropSigma(0.5, 2.0) > rtmDropSigma(0.5, 0.5)));
+test('units drop scales linearly with SD', () => assert.ok(Math.abs(rtmDropUnits(0.5, 1.5, 20) / rtmDropUnits(0.5, 1.5, 10) - 2) < 1e-9));
+test('systolic BP fake drop > 8 mmHg at z=1.5', () => assert.ok(rtmDropUnits(0.65, 1.5, 16) > 8));
+test('adult height fake drop tiny (< 0.2 cm)', () => assert.ok(rtmDropUnits(0.99, 1.5, 7.0) < 0.2));
+test('markers sorted ascending by rho', () => { for(let i=0;i<4;i++) assert.ok(data.markers[i].rho < data.markers[i+1].rho); });

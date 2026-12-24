@@ -1,0 +1,42 @@
+<!doctype html><html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Regression-to-the-Mean Mirage</title>
+<meta name="description" content="If you enroll only the sickest patients in an uncontrolled study, how much do they 'improve' with ZERO treatment?">
+<meta property="og:title" content="Regression-to-the-Mean Mirage">
+<meta property="og:image" content="og-card.png">
+<link rel="stylesheet" href="css/site.css">
+</head><body>
+<header class="mast"><div class="in"></div></header>
+<main class="wrap">
+<section class="hero">
+  <div class="kicker">Tier 3 Audit · #322 · Medical blindspots & trial forensics · PlaceboAtlas · GLOBAL</div>
+  <h1>If you enroll only the sickest patients in an uncontrolled study, how much do they 'improve' with ZERO treatment?</h1>
+  <p class="thesis" id="thesis">Computing baseline from open parameters...</p>
+</section>
+<div class="kpis" id="kpis"></div>
+<div class="card panel" style="margin:16px 0">
+  <h3>Phantom improvement (in σ units) with zero treatment (enrollment cutoff X₁ > +1.5σ)</h3>
+  <div id="chart"></div>
+  <p class="small" style="margin:8px 0 0;color:var(--muted)" id="chart-note">Low test-retest reliability (pain, blood pressure, fatigue) generates huge fake improvements purely from random noise.</p>
+</div>
+<div class="card panel">
+  <div class="sec-h"><h3 style="margin:0">Spurious drop by biomarker reliability (ρ)</h3><a class="small" href="calculator.html">Open interactive lab →</a></div>
+  <div class="tbl"><table id="tbl"></table></div>
+</div>
+</main>
+<footer><div class="in"></div></footer>
+<script type="module">
+import { COL, fmt, svg, text, scale, nice, ticks, hover, clear, renderChrome } from './js/kit.js';
+import { rtmDropSigma, rtmDropUnits } from './js/model.js';
+renderChrome({ brandMain: "Ghost 'Cures'", brandSub: "Galton Selection-Cutoff Math", repo: "https://github.com/sanh2o/regression-to-the-mean-trial-mirage", tabs: [['home','index.html',"Overview"],['calc','calculator.html',"Calculator"],['meth','methods.html',"Methods"]], active: 'home', footerHtml: '<span>Open-data &amp; first-principles audit</span><span>MIT License</span>' });
+const data = await (await fetch('./data/study.json')).json();
+const rows=data.markers.map(m=>({...m,sig:rtmDropSigma(m.rho,1.5),drop:rtmDropUnits(m.rho,1.5,m.sd)}));
+document.getElementById('thesis').innerHTML = `Enroll only the worst patients (<strong>X₁ &gt; +1.5σ</strong>) in a single-arm trial and pure arithmetic delivers a miracle cure: <strong>−${rows[0].sig.toFixed(2)}σ (${rows[0].drop.toFixed(1)} pts)</strong> phantom pain drop and <strong>−${rows[1].drop.toFixed(1)} mmHg</strong> fake blood-pressure drop — with <strong>zero intervention</strong>.`;
+document.getElementById('kpis').innerHTML = `<div class="kpi warn"><b>−${rows[0].sig.toFixed(2)}σ</b><span>Pain VAS (ρ=0.40)</span></div><div class="kpi warn"><b>−${rows[1].drop.toFixed(1)} mmHg</b><span>Systolic BP (ρ=0.65)</span></div><div class="kpi"><b>−${rows[3].sig.toFixed(2)}σ</b><span>HbA1c (ρ=0.90)</span></div><div class="kpi good"><b>−${rows[4].sig.toFixed(2)}σ</b><span>Height control (ρ=0.99)</span></div>`;
+const W=680, H=215, sx=scale(0, 1.45, 200, W-80);
+const g=svg('svg',{viewBox:`0 0 ${W} ${H}`,class:'chart'},document.getElementById('chart'));
+rows.forEach((r,i)=>{const y=14+i*38;text(g,192,y+17,r.label,{'text-anchor':'end','font-size':10.5});const b=svg('rect',{x:200,y:y+2,width:Math.max(3,sx(r.sig)-200),height:22,rx:3,fill:r.sig>0.5?COL.terra:COL.teal},g);text(g,sx(r.sig)+6,y+17,`−${r.sig.toFixed(2)}σ (−${r.drop.toFixed(1)} ${r.unit})`,{class:'lbl'});hover(b,`<b>${r.label}</b><br>ρ = ${r.rho} · SD = ${r.sd} ${r.unit}`);});
+document.getElementById('tbl').innerHTML = `<thead><tr><th>Marker</th><th class="num">Reliability ρ</th><th class="num">Fake drop (σ)</th><th class="num">Fake drop (units)</th></tr></thead><tbody>`+rows.map(r=>`<tr><td>${r.label}</td><td class="num">${r.rho.toFixed(2)}</td><td class="num">−${r.sig.toFixed(2)}σ</td><td class="num">−${r.drop.toFixed(1)} ${r.unit}</td></tr>`).join('')+`</tbody>`;
+</script>
+</body></html>

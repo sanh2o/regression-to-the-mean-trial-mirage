@@ -1,0 +1,65 @@
+<!doctype html><html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Calculator · Regression-to-the-Mean Mirage</title>
+<link rel="stylesheet" href="css/site.css">
+</head><body>
+<header class="mast"><div class="in"></div></header>
+<main class="wrap">
+<section class="hero" style="padding-bottom:0">
+  <div class="kicker">Interactive Lab · #322 · Medical blindspots & trial forensics</div>
+  <h1>Dial reliability (ρ) & entry cutoff (z-score)</h1>
+</section>
+<div class="calc">
+  <aside class="card side">
+<div class="ctl"><label>Test–retest correlation ρ <span class="v" id="l-rho"></span></label><input id="r-rho" type="range" min="0.1" max="0.95" step="0.05" value="0.50"></div>
+<div class="ctl"><label>Entry cutoff z (σ above mean) <span class="v" id="l-z"></span></label><input id="r-z" type="range" min="0.0" max="2.5" step="0.1" value="1.5"></div>
+<div class="ctl"><label>Measurement SD (units) <span class="v" id="l-sd"></span></label><input id="r-sd" type="range" min="5" max="30" step="1" value="15"></div></aside>
+  <section>
+    <div class="kpis" id="ck" style="margin-bottom:16px"></div>
+    <div class="card panel">
+      <h3 id="cc-title">Expected fake change (σ) vs. test-retest correlation ρ</h3>
+      <div id="cc"></div>
+    </div>
+  </section>
+</div>
+</main>
+<footer><div class="in"></div></footer>
+<script type="module">
+import { COL, fmt, svg, text, scale, nice, ticks, hover, clear, renderChrome } from './js/kit.js';
+import { rtmDropSigma, rtmDropUnits } from './js/model.js';
+renderChrome({ brandMain: "Ghost 'Cures'", brandSub: "Galton Selection-Cutoff Math", repo: "https://github.com/sanh2o/regression-to-the-mean-trial-mirage", tabs: [['home','index.html',"Overview"],['calc','calculator.html',"Calculator"],['meth','methods.html',"Methods"]], active: 'calc', footerHtml: '<span>Zero-LLM browser math</span><span>MIT License</span>' });
+const data = await (await fetch('./data/study.json')).json();
+const rr=document.getElementById('r-rho'), rz=document.getElementById('r-z'), rs=document.getElementById('r-sd');
+function render(){
+  const rho=+rr.value, z=+rz.value, sd=+rs.value;
+  document.getElementById('l-rho').textContent=`${rho.toFixed(2)}`;
+  document.getElementById('l-z').textContent=`+${z.toFixed(1)}σ`;
+  document.getElementById('l-sd').textContent=`${sd}`;
+  const sig=rtmDropSigma(rho,z), u=rtmDropUnits(rho,z,sd);
+  document.getElementById('ck').innerHTML=`<div class="kpi warn"><b>−${sig.toFixed(2)}σ</b><span>Phantom shift</span></div><div class="kpi warn"><b>−${u.toFixed(1)}</b><span>Fake drop (units)</span></div><div class="kpi"><b>${((1-rho)*100).toFixed(0)}%</b><span>Noise reversion</span></div><div class="kpi"><b>${(100-rho*100).toFixed(0)}%</b><span>Unshared variance</span></div>`;
+  const host=clear(document.getElementById('cc')),W=560,H=195,px=48,py=16,pw=W-68,ph=H-44;
+  const xs=[0.1,0.2,0.3,0.4,0.5,0.6,0.7,0.8,0.9,0.95], ys=xs.map(r=>rtmDropSigma(r,z));
+  const mx=Math.max(1,...ys)*1.15, sx=scale(0.1,0.95,px,px+pw), sy=scale(0,mx,py+ph,py);
+  const g=svg('svg',{viewBox:`0 0 ${W} ${H}`,class:'chart'},host);
+  ticks(mx,4).forEach(t=>{svg('line',{x1:px,x2:px+pw,y1:sy(t),y2:sy(t),stroke:COL.line},g);text(g,px-6,sy(t)+4,`${t.toFixed(1)}σ`,{'text-anchor':'end','font-size':10});});
+  const d=xs.map((x,i)=>`${i?'L':'M'}${sx(x).toFixed(1)},${sy(ys[i]).toFixed(1)}`).join(' ');
+  svg('path',{d,fill:'none',stroke:COL.terra,'stroke-width':2.5},g);
+  svg('circle',{cx:sx(rho),cy:sy(sig),r:6,fill:COL.teal,stroke:'#fff','stroke-width':1.5},g);
+  [0.1,0.3,0.5,0.7,0.9].forEach(x=>text(g,sx(x),py+ph+16,`${x.toFixed(1)}`,{'text-anchor':'middle','font-size':10}));
+}
+[rr,rz,rs].forEach(e=>{e.addEventListener('input',render);e.addEventListener('change',render);});
+render();
+;(() => {
+  const sync = () => {
+    const qs = new URLSearchParams();
+    document.querySelectorAll('input[type="range"],select').forEach((el, i) => qs.set(el.id || `p${i}`, el.value));
+    if ([...qs.keys()].length) history.replaceState(null, '', `?${qs.toString()}`);
+  };
+  document.querySelectorAll('input[type="range"],select').forEach((el) => {
+    el.addEventListener('input', sync);
+    el.addEventListener('change', sync);
+  });
+})();
+</script>
+</body></html>
